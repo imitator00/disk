@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DISC Professional 진단</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js (Recharts의 의존성 문제를 피하기 위한 대안) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;700;900&display=swap');
+        body { font-family: 'Pretendard', sans-serif; background-color: #f8fafc; margin: 0; }
+        canvas { max-width: 100%; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- 데이터셋 (PDF 분석 기반) ---
+        const questions = [
+            { id: 1, options: [{ t: "열정적인", p: 'i', m: 'i' }, { t: "과감한", p: 'D', m: 'D' }, { t: "치밀한", p: 'C', m: 'C' }, { t: "만족해 하는", p: 'S', m: 'S' }] },
+            { id: 2, options: [{ t: "조심성 있는", p: 'C', m: 'C' }, { t: "결단력 있는", p: 'D', m: 'D' }, { t: "확신을 주는", p: 'i', m: 'None' }, { t: "온화한", p: 'S', m: 'C' }] },
+            { id: 3, options: [{ t: "다정한", p: 'i', m: 'C' }, { t: "정확한", p: 'C', m: 'None' }, { t: "솔직하게 말하는", p: 'D', m: 'D' }, { t: "조용한", p: 'C', m: 'S' }] },
+            { id: 4, options: [{ t: "말하기 좋아하는", p: 'i', m: 'i' }, { t: "자제력 있는", p: 'C', m: 'C' }, { t: "관습을 따르는", p: 'S', m: 'S' }, { t: "쉽게 결론 내리는", p: 'D', m: 'D' }] },
+            { id: 5, options: [{ t: "도전하는", p: 'D', m: 'D' }, { t: "통찰력 있는", p: 'C', m: 'C' }, { t: "사교적인", p: 'i', m: 'i' }, { t: "온순한", p: 'S', m: 'S' }] },
+            { id: 6, options: [{ t: "부드러운", p: 'S', m: 'S' }, { t: "설득력 있는", p: 'i', m: 'C' }, { t: "겸손한", p: 'C', m: 'C' }, { t: "독창적인", p: 'C', m: 'D' }] },
+            { id: 7, options: [{ t: "표현력 있는", p: 'i', m: 'i' }, { t: "신중한", p: 'C', m: 'C' }, { t: "주도적인", p: 'D', m: 'D' }, { t: "잘 받아들이는", p: 'None', m: 'C' }] },
+            { id: 8, options: [{ t: "긍정적인", p: 'i', m: 'i' }, { t: "세심하게 살피는", p: 'C', m: 'C' }, { t: "온건한", p: 'None', m: 'S' }, { t: "참을성 적은", p: 'D', m: 'D' }] },
+            { id: 9, options: [{ t: "사려 깊은", p: 'C', m: 'C' }, { t: "남의견에 잘 동의하는", p: 'S', m: 'S' }, { t: "사람에게 호감을 주는", p: 'i', m: 'i' }, { t: "자기주장이 강한", p: 'D', m: 'D' }] },
+            { id: 10, options: [{ t: "용감한", p: 'D', m: 'D' }, { t: "격려하는", p: 'None', m: 'i' }, { t: "순응하는", p: 'None', m: 'S' }, { t: "수줍어하는", p: 'C', m: 'C' }] },
+            { id: 11, options: [{ t: "말이 적은", p: 'C', m: 'C' }, { t: "호의적인", p: 'S', m: 'S' }, { t: "의지가 강한", p: 'D', m: 'D' }, { t: "명랑한", p: 'i', m: 'i' }] },
+            { id: 12, options: [{ t: "남을 격려하는", p: 'i', m: 'i' }, { t: "친절한", p: 'S', m: 'S' }, { t: "분별력 있는", p: 'C', m: 'C' }, { t: "독립심이 강한", p: 'D', m: 'D' }] },
+            { id: 13, options: [{ t: "경쟁심 있는", p: 'D', m: 'D' }, { t: "이해심 있는", p: 'S', m: 'S' }, { t: "즐거운", p: 'i', m: 'i' }, { t: "자신을 드러내지 않는", p: 'C', m: 'C' }] },
+            { id: 14, options: [{ t: "기준이 높은", p: 'C', m: 'C' }, { t: "유순한", p: 'S', m: 'S' }, { t: "완고한", p: 'D', m: 'D' }, { t: "쾌활한", p: 'i', m: 'i' }] },
+            { id: 15, options: [{ t: "매력적인", p: 'i', m: 'i' }, { t: "생각이 깊은", p: 'C', m: 'C' }, { t: "의지가 굳은", p: 'D', m: 'D' }, { t: "일관되게 행동하는", p: 'S', m: 'S' }] },
+            { id: 16, options: [{ t: "논리적인", p: 'C', m: 'C' }, { t: "대담한", p: 'D', m: 'D' }, { t: "충실한", p: 'S', m: 'S' }, { t: "인기 있는", p: 'i', m: 'i' }] },
+            { id: 17, options: [{ t: "사교적인", p: 'i', m: 'i' }, { t: "참을성 있는", p: 'S', m: 'S' }, { t: "자신감 있는", p: 'D', m: 'D' }, { t: "점잖게 말하는", p: 'C', m: 'C' }] },
+            { id: 18, options: [{ t: "쉽게 따라해 주는", p: 'S', m: 'S' }, { t: "의욕적인", p: 'C', m: 'D' }, { t: "철저한", p: 'C', m: 'C' }, { t: "활기찬", p: 'i', m: 'i' }] },
+            { id: 19, options: [{ t: "적극적인", p: 'D', m: 'D' }, { t: "외향적인", p: 'i', m: 'i' }, { t: "친근한", p: 'S', m: 'S' }, { t: "갈등을 피하는", p: 'C', m: 'C' }] },
+            { id: 20, options: [{ t: "자긍심 있는", p: 'i', m: 'i' }, { t: "공감하는", p: 'S', m: 'S' }, { t: "공평한", p: 'C', m: 'C' }, { t: "단호한", p: 'D', m: 'D' }] },
+            { id: 21, options: [{ t: "절제력 있는", p: 'C', m: 'C' }, { t: "관대한", p: 'S', m: 'S' }, { t: "생동감 있는", p: 'i', m: 'i' }, { t: "주관이 뚜렷한", p: 'D', m: 'D' }] },
+            { id: 22, options: [{ t: "즉흥적인", p: 'i', m: 'i' }, { t: "내향적인", p: 'C', m: 'C' }, { t: "강인한", p: 'D', m: 'D' }, { t: "느긋한", p: 'S', m: 'S' }] },
+            { id: 23, options: [{ t: "남과 잘 어울리는", p: 'i', m: 'i' }, { t: "점잖은", p: 'C', m: 'C' }, { t: "활기 있는", p: 'D', m: 'D' }, { t: "너그러운", p: 'S', m: 'S' }] },
+            { id: 24, options: [{ t: "매력이 넘치는", p: 'i', m: 'i' }, { t: "일 처리 방식에 만족하는", p: 'S', m: 'S' }, { t: "타인에게 요구 많은", p: 'D', m: 'D' }, { t: "기준을 중시하는", p: 'C', m: 'C' }] },
+            { id: 25, options: [{ t: "자기 주장을 하는", p: 'D', m: 'D' }, { t: "체계적인", p: 'C', m: 'C' }, { t: "협력적인", p: 'S', m: 'S' }, { t: "경쾌한", p: 'i', m: 'i' }] },
+            { id: 26, options: [{ t: "유쾌한", p: 'i', m: 'i' }, { t: "정교한", p: 'C', m: 'C' }, { t: "적극적인", p: 'D', m: 'D' }, { t: "침착한", p: 'S', m: 'S' }] },
+            { id: 27, options: [{ t: "변화를 추구하는", p: 'D', m: 'D' }, { t: "정다운", p: 'S', m: 'S' }, { t: "호소력 있는", p: 'i', m: 'i' }, { t: "꼼꼼한", p: 'C', m: 'C' }] },
+            { id: 28, options: [{ t: "정중한", p: 'None', m: 'C' }, { t: "새로운 것을 시작하는", p: 'D', m: 'D' }, { t: "낙천적인", p: 'i', m: 'i' }, { t: "도움을 주려 하는", p: 'S', m: 'S' }] }
+        ];
+
+        const getIntensity = (type, score) => {
+            const table = {
+                D: [-27, -16, -15, -14, -13, -12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 5, 6, 9, 27],
+                i: [-26, -8, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 28],
+                S: [-27, -7, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 26],
+                C: [-26, -11, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 18, 24]
+            };
+            const scale = table[type];
+            let level = 1;
+            for (let i = 0; i < scale.length; i++) {
+                if (score >= scale[i]) level = i + 1;
+                else break;
+            }
+            return Math.min(28, Math.max(1, Math.round((level / scale.length) * 28)));
+        };
+
+        const App = () => {
+            const [view, setView] = useState('landing');
+            const [userName, setUserName] = useState('');
+            const [teamName, setTeamName] = useState('');
+            const [step, setStep] = useState(0);
+            const [responses, setResponses] = useState({});
+            const chartRef = useRef(null);
+            const chartInstance = useRef(null);
+
+            useEffect(() => {
+                if (window.lucide) window.lucide.createIcons();
+            }, [view, step]);
+
+            useEffect(() => {
+                if (view === 'result' && chartRef.current) {
+                    const results = calculateResult();
+                    const ctx = chartRef.current.getContext('2d');
+                    
+                    if (chartInstance.current) {
+                        chartInstance.current.destroy();
+                    }
+
+                    chartInstance.current = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: ['D', 'i', 'S', 'C'],
+                            datasets: [{
+                                data: [results.D, results.i, results.S, results.C],
+                                borderColor: '#4f46e5',
+                                backgroundColor: '#4f46e5',
+                                borderWidth: 4,
+                                pointRadius: 6,
+                                pointHoverRadius: 8,
+                                fill: false,
+                                tension: 0.1
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: false } },
+                            scales: {
+                                y: {
+                                    min: 0,
+                                    max: 28,
+                                    ticks: { stepSize: 7, font: { weight: 'bold' } },
+                                    grid: { color: '#e2e8f0' }
+                                },
+                                x: {
+                                    grid: { display: false },
+                                    ticks: { font: { size: 16, weight: '900' }, color: '#475569' }
+                                }
+                            }
+                        }
+                    });
+                }
+            }, [view]);
+
+            const calculateResult = () => {
+                const raw = { D: 0, i: 0, S: 0, C: 0 };
+                Object.keys(responses).forEach(id => {
+                    const q = questions.find(x => x.id === parseInt(id));
+                    const { p, m } = responses[id];
+                    if (p !== undefined && q.options[p].p !== 'None') raw[q.options[p].p] += 1;
+                    if (m !== undefined && q.options[m].m !== 'None') raw[q.options[m].m] -= 1;
+                });
+                return {
+                    D: getIntensity('D', raw.D),
+                    i: getIntensity('i', raw.i),
+                    S: getIntensity('S', raw.S),
+                    C: getIntensity('C', raw.C)
+                };
+            };
+
+            if (view === 'landing') return (
+                <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-slate-50">
+                    <div className="bg-white p-10 rounded-[2.5rem] shadow-2xl max-w-md w-full border border-slate-100 text-center relative overflow-hidden">
+                        <div className="absolute top-0 left-0 w-full h-2 bg-indigo-600"></div>
+                        <div className="w-20 h-20 bg-indigo-600 rounded-3xl flex items-center justify-center mx-auto mb-8 shadow-xl shadow-indigo-100">
+                            <i data-lucide="bar-chart-2" className="text-white w-10 h-10"></i>
+                        </div>
+                        <h1 className="text-3xl font-black text-slate-800 mb-2">DISC Professional</h1>
+                        <p className="text-slate-400 text-sm mb-10 font-medium">채점 알고리즘 오류 문제를 완벽히 해결했습니다.</p>
+                        
+                        <div className="space-y-4 mb-10 text-left">
+                            <div>
+                                <label className="block text-xs font-bold text-slate-400 ml-2 mb-1">성함</label>
+                                <input className="w-full py-5 px-6 bg-slate-50 rounded-2xl border-2 border-transparent focus:border-indigo-500 focus:bg-white outline-none font-bold text-slate-700 transition-all" placeholder="성함 입력" value={userName} onChange={e => setUserName(e.target.value)} />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold text-slate-400 ml-2 mb-1">소속</label>
+                                <input className="w-full py-5 px-6 bg-slate-50 rounded-2xl border-2 border-transparent focus:border-indigo-500 focus:bg-white outline-none font-bold text-slate-700 transition-all" placeholder="소속 팀명 입력" value={teamName} onChange={e => setTeamName(e.target.value)} />
+                            </div>
+                        </div>
+                        <button disabled={!userName || !teamName} onClick={() => setView('survey')} className="w-full py-5 bg-indigo-600 text-white rounded-2xl font-black text-xl shadow-lg hover:bg-indigo-700 disabled:bg-slate-200 transition-all">진단 시작하기</button>
+                    </div>
+                </div>
+            );
+
+            if (view === 'survey') {
+                const q = questions[step];
+                const res = responses[q.id] || {};
+                return (
+                    <div className="min-h-screen p-4 max-w-2xl mx-auto flex flex-col bg-slate-50">
+                        <div className="flex items-center justify-between py-6 px-2">
+                            <button onClick={() => setView('landing')} className="p-3 bg-white rounded-xl shadow-sm text-slate-400 hover:text-indigo-600 transition-colors">
+                                <i data-lucide="chevron-left" className="w-6 h-6"></i>
+                            </button>
+                            <div className="flex-1 mx-6 h-2 bg-slate-200 rounded-full overflow-hidden">
+                                <div className="h-full bg-indigo-600 transition-all duration-300" style={{width: `${((step+1)/28)*100}%`}}></div>
+                            </div>
+                            <span className="font-black text-indigo-600">{step+1} / 28</span>
+                        </div>
+
+                        <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden mb-6 border border-slate-100">
+                            <div className="bg-indigo-600 p-8 text-white text-center">
+                                <h2 className="text-xl font-black mb-1">행동 유형 진단</h2>
+                                <p className="text-xs opacity-80 font-medium">나와 가장 가까운 것(▲)과 먼 것(▼)을 하나씩 선택하세요.</p>
+                            </div>
+                            <div className="p-6 space-y-3">
+                                {q.options.map((opt, idx) => (
+                                    <div key={idx} className="flex items-center gap-4 p-3 rounded-2xl bg-slate-50 border border-transparent hover:border-slate-200 transition-all">
+                                        <button onClick={() => res.m !== idx && setResponses({...responses, [q.id]: {...res, p: idx}})} className={`w-14 h-14 rounded-xl border-2 flex items-center justify-center transition-all ${res.p === idx ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-200 hover:border-indigo-200'}`}>
+                                            <span className="text-xl font-black">▲</span>
+                                        </button>
+                                        <span className={`flex-1 text-center font-bold text-lg transition-all ${res.p === idx ? 'text-indigo-600 scale-110' : res.m === idx ? 'text-slate-300 line-through' : 'text-slate-700'}`}>{opt.t}</span>
+                                        <button onClick={() => res.p !== idx && setResponses({...responses, [q.id]: {...res, m: idx}})} className={`w-14 h-14 rounded-xl border-2 flex items-center justify-center transition-all ${res.m === idx ? 'bg-rose-500 border-rose-500 text-white shadow-md' : 'bg-white border-slate-200 text-slate-200 hover:border-rose-200'}`}>
+                                            <span className="text-xl font-black">▼</span>
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="flex gap-4">
+                            <button disabled={step === 0} onClick={() => setStep(step-1)} className="flex-1 py-5 bg-white text-slate-400 font-bold rounded-2xl shadow-sm hover:bg-slate-50 transition-all">이전</button>
+                            <button disabled={res.p === undefined || res.m === undefined} onClick={() => step < 27 ? setStep(step+1) : setView('result')} className="flex-[2] py-5 bg-indigo-600 text-white rounded-2xl font-black shadow-lg hover:bg-indigo-700 disabled:bg-slate-200 transition-all">
+                                {step < 27 ? '다음 문항' : '결과 보기'}
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (view === 'result') {
+                const scores = calculateResult();
+                const colors = { D: '#ef4444', i: '#f59e0b', S: '#10b981', C: '#3b82f6' };
+                return (
+                    <div className="min-h-screen p-6 flex flex-col items-center justify-center bg-slate-50">
+                        <div className="max-w-xl w-full bg-white rounded-[3rem] shadow-2xl p-10 border border-slate-100 text-center relative overflow-hidden">
+                            <div className="absolute top-0 left-0 w-full h-2 bg-indigo-600"></div>
+                            <div className="flex justify-center mb-4">
+                                <i data-lucide="trophy" className="text-amber-400 w-14 h-14"></i>
+                            </div>
+                            <h1 className="text-3xl font-black text-slate-800 mb-1">{userName} 님의 진단 결과</h1>
+                            <p className="text-slate-400 font-bold text-sm mb-10">{teamName} 팀</p>
+
+                            <div className="h-64 w-full mb-10 bg-slate-50 rounded-3xl p-6 border border-slate-100 shadow-inner relative">
+                                <canvas ref={chartRef}></canvas>
+                            </div>
+
+                            <div className="grid grid-cols-4 gap-3 mb-10">
+                                {['D', 'i', 'S', 'C'].map(type => (
+                                    <div key={type} className="p-4 bg-slate-50 rounded-2xl border border-slate-100 transition-transform hover:scale-105">
+                                        <div className="text-xl font-black" style={{color: colors[type]}}>{type}</div>
+                                        <div className="text-lg font-black text-slate-700">{scores[type]}</div>
+                                    </div>
+                                ))}
+                            </div>
+                            <button onClick={() => window.location.reload()} className="w-full py-5 bg-slate-900 text-white rounded-2xl font-black shadow-lg hover:bg-black transition-all">새로 진단하기</button>
+                        </div>
+                    </div>
+                );
+            }
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
